@@ -1,0 +1,331 @@
+Ο τίτλος του παιχνιδιού θα είναι «Treasure Hunter – Ο Κυνηγός Θησαυρών».
+
+TreasureHunter/
+│
+├── main.py
+├── settings.py
+├── player.py
+├── enemy.py
+├── coin.py
+├── game.py
+├── requirements.txt
+│
+└── README.md
+
+pygame>=2.5.0
+
+WIDTH = 800
+HEIGHT = 600
+FPS = 60
+
+TITLE = "Treasure Hunter"
+
+BLACK = (20, 20, 30)
+WHITE = (255, 255, 255)
+GREEN = (50, 200, 100)
+RED = (220, 50, 50)
+GOLD = (255, 210, 40)
+BLUE = (60, 130, 230)
+BACKGROUND = (35, 45, 60)
+
+PLAYER_SPEED = 5
+ENEMY_SPEED = 2
+
+PLAYER_LIVES = 3
+TOTAL_COINS = 10
+
+import pygame
+from settings import *
+
+class Player:
+
+    def __init__(self):
+        self.rect = pygame.Rect(50, 50, 35, 35)
+        self.speed = PLAYER_SPEED
+        self.lives = PLAYER_LIVES
+
+    def move(self, keys):
+        dx = 0
+        dy = 0
+
+        if keys[pygame.K_LEFT] or keys[pygame.K_a]:
+            dx = -self.speed
+
+        if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+            dx = self.speed
+
+        if keys[pygame.K_UP] or keys[pygame.K_w]:
+            dy = -self.speed
+
+        if keys[pygame.K_DOWN] or keys[pygame.K_s]:
+            dy = self.speed
+
+        self.rect.x += dx
+        self.rect.y += dy
+
+        # Περιορισμός στα όρια της οθόνης
+        self.rect.clamp_ip(
+            pygame.Rect(0, 0, WIDTH, HEIGHT)
+        )
+
+    def draw(self, screen):
+        pygame.draw.rect(
+            screen, BLUE, self.rect, border_radius=8
+        )
+
+        # Μάτια χαρακτήρα
+        pygame.draw.circle(
+            screen, WHITE,
+            (self.rect.x + 10, self.rect.y + 10), 4
+        )
+
+        pygame.draw.circle(
+            screen, WHITE,
+            (self.rect.x + 25, self.rect.y + 10), 4
+        )
+import pygame
+import random
+from settings import *
+
+class Coin:
+
+    def __init__(self):
+        self.rect = pygame.Rect(
+            random.randint(40, WIDTH - 40),
+            random.randint(40, HEIGHT - 40),
+            20, 20
+        )
+
+    def draw(self, screen):
+        pygame.draw.circle(
+            screen,
+            GOLD,
+            self.rect.center,
+            10
+        )
+
+        pygame.draw.circle(
+            screen,
+            WHITE,
+            self.rect.center,
+            4
+        )import pygame
+from settings import *
+
+class Enemy:
+
+    def __init__(self, x, y):
+        self.rect = pygame.Rect(x, y, 40, 40)
+        self.speed = ENEMY_SPEED
+
+    def move(self):
+        self.rect.x += self.speed
+
+        if self.rect.right >= WIDTH:
+            self.speed = -ENEMY_SPEED
+
+        if self.rect.left <= 0:
+            self.speed = ENEMY_SPEED
+
+    def draw(self, screen):
+        pygame.draw.rect(
+            screen,
+            RED,
+            self.rect,
+            border_radius=8
+        )
+import pygame
+import random
+
+from settings import *
+from player import Player
+from enemy import Enemy
+from coin import Coin
+
+
+class Game:
+
+    def __init__(self):
+        pygame.init()
+
+        self.screen = pygame.display.set_mode(
+            (WIDTH, HEIGHT)
+        )
+
+        pygame.display.set_caption(TITLE)
+
+        self.clock = pygame.time.Clock()
+        self.font = pygame.font.SysFont("Arial", 25)
+        self.big_font = pygame.font.SysFont("Arial", 55)
+
+        self.reset()
+
+    def reset(self):
+        self.player = Player()
+
+        self.enemies = [
+            Enemy(200, 150),
+            Enemy(450, 300),
+            Enemy(300, 450)
+        ]
+
+        self.coins = [
+            Coin() for _ in range(TOTAL_COINS)
+        ]
+
+        self.score = 0
+        self.state = "playing"
+
+    def draw_text(self, text, x, y, color=WHITE):
+        image = self.font.render(
+            text, True, color
+        )
+        self.screen.blit(image, (x, y))
+
+    def handle_events(self):
+        for event in pygame.event.get():
+
+            if event.type == pygame.QUIT:
+                return False
+
+            if event.type == pygame.KEYDOWN:
+
+                if event.key == pygame.K_ESCAPE:
+                    return False
+
+                if event.key == pygame.K_r:
+                    if self.state != "playing":
+                        self.reset()
+
+        return True
+
+    def update(self):
+
+        if self.state != "playing":
+            return
+
+        keys = pygame.key.get_pressed()
+
+        self.player.move(keys)
+
+        # Κίνηση εχθρών
+        for enemy in self.enemies:
+            enemy.move()
+
+            # Σύγκρουση παίκτη - εχθρού
+            if self.player.rect.colliderect(enemy.rect):
+                self.player.lives -= 1
+
+                # Επαναφορά παίκτη
+                self.player.rect.topleft = (50, 50)
+
+                if self.player.lives <= 0:
+                    self.state = "lost"
+
+        # Συλλογή νομισμάτων
+        for coin in self.coins[:]:
+
+            if self.player.rect.colliderect(coin.rect):
+                self.coins.remove(coin)
+                self.score += 10
+
+        # Συνθήκη νίκης
+        if len(self.coins) == 0:
+            self.state = "won"
+
+    def draw(self):
+
+        self.screen.fill(BACKGROUND)
+
+        if self.state == "playing":
+
+            # Σχεδίαση αντικειμένων
+            for coin in self.coins:
+                coin.draw(self.screen)
+
+            for enemy in self.enemies:
+                enemy.draw(self.screen)
+
+            self.player.draw(self.screen)
+
+            # Πληροφορίες παιχνιδιού
+            self.draw_text(
+                f"Score: {self.score}", 20, 15
+            )
+
+            self.draw_text(
+                f"Lives: {self.player.lives}", 650, 15
+            )
+
+            self.draw_text(
+                f"Coins left: {len(self.coins)}",
+                20, 50
+            )
+
+        else:
+            if self.state == "won":
+                message = "YOU WIN!"
+                color = GOLD
+            else:
+                message = "GAME OVER!"
+                color = RED
+
+            text = self.big_font.render(
+                message, True, color
+            )
+
+            rect = text.get_rect(
+                center=(WIDTH // 2, HEIGHT // 2 - 40)
+            )
+
+            self.screen.blit(text, rect)
+
+            score_text = self.font.render(
+                f"Final Score: {self.score}",
+                True, WHITE
+            )
+
+            score_rect = score_text.get_rect(
+                center=(WIDTH // 2, HEIGHT // 2 + 25)
+            )
+
+            self.screen.blit(score_text, score_rect)
+
+            restart_text = self.font.render(
+                "Press R to restart or ESC to exit",
+                True, WHITE
+            )
+
+            restart_rect = restart_text.get_rect(
+                center=(WIDTH // 2, HEIGHT // 2 + 80)
+            )
+
+            self.screen.blit(restart_text, restart_rect)
+
+        pygame.display.flip()
+
+    def run(self):
+
+        running = True
+
+        while running:
+
+            running = self.handle_events()
+
+            self.update()
+            self.draw()
+
+            self.clock.tick(FPS)
+
+        pygame.quit()
+from game import Game
+
+if __name__ == "__main__":
+    game = Game()
+    game.run()
+
+pip install -r requirements.txt
+
+python main.py
+
+
